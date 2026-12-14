@@ -1,0 +1,19 @@
+# Simulation output
+*.vcd
+*.vvp
+*.out
+*_sim
+*.fst
+*.lxt
+*.wlf
+work/
+xsim.dir/
+*.log
+*.jou
+*.pb
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

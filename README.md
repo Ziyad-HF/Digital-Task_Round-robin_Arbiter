@@ -1,74 +1,103 @@
 # Digital-Task_Round-robin_Arbiter
 
+A four-requester round-robin arbiter written in Verilog, with a testbench and a project report.
+
 ## Overview
 
-The Round Robin Arbiter is a digital circuit developed using Verilog for arbitration in computer systems, particularly in scenarios where multiple requesters contend for access to a shared resource. This project aims to provide a fair and deterministic method for allocating access to the shared resource by rotating through a sequence of requesters and granting each requester access for a fixed time slice or priority level before moving on to the next requester.
+A round-robin arbiter is a digital circuit that decides which of several requesters may use a shared resource. This project implements one for four requesters. The arbiter is a finite state machine: after serving one requester, it checks the following requesters in rotating order, so that no requester is permanently favoured and none is starved. When no request is active the arbiter returns to an idle state.
 
-## Purpose
+The design was produced as a Digital Electronics course project (Cairo University, Faculty of Engineering, Systems and Biomedical Department, 2022/2023, as stated on the report's title page). Full design notes, the state diagram and table, the simulation waveform, and a discussion of challenges and future work are in [round_robin.pdf](/round_robin.pdf).
 
-The Round Robin Arbiter's primary purpose is to ensure equitable distribution of a shared resource among multiple competing requesters. It accomplishes this by implementing a rotating mechanism, granting access to each requester in a sequential order. This ensures that over time, each requester receives an equal share of the resource, promoting fairness and avoiding resource starvation.
+## Key features
 
-> For the [circuit code](/round_robin.v) and its [test bench](/round_robin_tb.v)  
+- Four request inputs and four one-hot grant outputs.
+- Fair, deterministic rotation of access between requesters.
+- Asynchronous active-low reset (`rst`) and rising-edge clocked state register.
+- Self-contained testbench ([round_robin_tb.v](/round_robin_tb.v)) that drives a sequence of request patterns and writes a waveform dump.
 
 ## Applications
 
-The Round Robin Arbiter finds applications in various computer systems and scenarios:
+- Bus arbitration among multiple devices or modules.
+- Shared-memory controllers allocating access among requesting devices or processors.
+- Task scheduling, allocating CPU time among processes or threads.
 
-1. **Bus Arbitration:** In computer systems with a shared bus architecture, the Round Robin Arbiter can be employed to allocate bus access fairly among multiple devices or modules. This prevents any single device from monopolizing the bus and ensures efficient resource utilization.
+## Tech stack
 
-2. **Shared Memory Controllers:** In systems with shared memory, the Round Robin Arbiter can be used to allocate access to the memory among multiple requesting devices or processors. This is crucial for maintaining fairness and preventing memory contention, which can lead to performance bottlenecks.
+- Verilog HDL (RTL design and testbench)
 
-3. **Task Scheduling:** Round Robin scheduling algorithms within operating systems can utilize Round Robin Arbiters to allocate CPU time among multiple processes or threads. This ensures that each task gets its fair share of CPU time, preventing any one task from dominating the system's processing resources.
+## Repository structure
 
-## Circuit Operation
+```
+.
+├── round_robin.v       # Arbiter RTL (module round_robin)
+├── round_robin_tb.v    # Testbench (module fixed_priority_arbiter, instantiates round_robin)
+├── round_robin.pdf     # Project report: design, state table, waveform, future work
+└── README.md
+```
 
-### Inputs
+## Circuit operation
 
-The Round Robin Arbiter takes the following inputs:
+**Ports**
 
-- `clk`: Clock signal.
-- `rst`: Reset signal.
-- `req`: A 4-bit input representing requests from up to four sources.
+| Port    | Direction | Width | Description |
+|---------|-----------|-------|-------------|
+| `clk`   | input     | 1     | Clock |
+| `rst`   | input     | 1     | Reset, active low, asynchronous |
+| `req`   | input     | 4     | Requests from four sources |
+| `grant` | output    | 4     | One-hot grant, one bit per source |
 
-### Outputs
+**States** (3-bit `state` / `next_state` registers): `s_ideal` (no grant), and `s0` to `s3` (grant to source 0 to 3).
 
-The Round Robin Arbiter provides the following output:
+**Behaviour**
 
-- `grant`: A 4-bit output representing the granted access to each source.
+1. On reset the arbiter enters `s_ideal`.
+2. From `s_ideal`, the lowest-indexed active request is served first.
+3. From `sN`, the next requests are checked in order N+1, N+2, N+3 (wrapping around), and finally N itself. The first active one is served. If none is active, the arbiter returns to `s_ideal`.
+4. `grant` depends only on the current state: `s0` gives `0001`, `s1` gives `0010`, `s2` gives `0100`, `s3` gives `1000`, and any other state gives `0000`.
 
-### Registers
+## Installation
 
-The circuit includes two registers:
+No dependencies beyond a Verilog simulator are needed. The testbench uses `$dumpfile` / `$dumpvars`, so any simulator that supports VCD output will work, together with a waveform viewer such as GTKWave. For example, with Icarus Verilog installed:
 
-- `state`: A 3-bit register representing the current state of the arbiter.
-- `next_state`: A 3-bit register representing the next state of the arbiter.
+```bash
+git clone https://github.com/Ziyad-HF/Digital-Task_Round-robin_Arbiter.git
+cd Digital-Task_Round-robin_Arbiter
+```
 
-### Operation Details
+## Usage
 
-The Round Robin Arbiter operates as follows:
+Compile and run the testbench (Icarus Verilog shown as an example):
 
-1. Initialization: Upon startup or reset (`rst` signal), the arbiter initializes its state and begins in a predefined state.
+```bash
+iverilog -o round_robin_sim round_robin.v round_robin_tb.v
+vvp round_robin_sim
+```
 
-2. Request Handling: Requests from various sources (`req`) are processed by the arbiter. When a new request arrives, it is added to the rotation queue.
+The run writes `dump.vcd`, which can be opened in a waveform viewer:
 
-3. Granting Access: The arbiter grants access to the current requester based on its internal state. This access is granted for a fixed time slice or priority level.
+```bash
+gtkwave dump.vcd
+```
 
-4. State Transition: After the requester's time slice expires or after the requester completes its operation, the arbiter advances to the next state in its sequence. This, in turn, selects the next requester to be granted access.
+The testbench toggles the clock every 5 time units, releases reset, applies a series of request patterns (including all four requesters active at once, single requests, and mixed patterns), then asserts reset again and finishes.
 
-5. Fair Allocation: The rotation continues in a loop, ensuring that each requester eventually receives access to the shared resource. This mechanism guarantees fairness in resource allocation.
+## Data
 
+This project uses no external dataset.
 
-## Conclusion
+## Results
 
-The Round Robin Arbiter is a valuable component in computer systems where fair and deterministic resource allocation is essential. By implementing this circuit, you can ensure that multiple requesters share a resource fairly and efficiently, preventing contention and promoting equitable resource utilization.
+Simulation waveforms and the state diagram and table are included in the report: [round_robin.pdf](/round_robin.pdf).
 
-> For specific implementation details and integration, the circuit and more details in our [Report](/round_robin.pdf).
-
-Happy arbitrating!
-
-## Contributors
+## Team / credits
 
 - [Ziyad ElFayoumy](https://github.com/Ziyad-HF)
 - [Omar Shaban](https://github.com/omarshaban02)
 - [Mahmoud Mohamed](https://github.com/Mahmoudm007)
 - [Mahmoud Magdy](https://github.com/MahmoudMagdy404)
+
+The report lists the project supervisors as Dr. Mohamed Islam and Eng. Samar Taher.
+
+## Contact
+
+LinkedIn: [Ziyad El Fayoumy](https://www.linkedin.com/in/ziyad-el-fayoumy)
